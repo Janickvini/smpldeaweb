@@ -8,6 +8,17 @@ if (typeof supabase !== 'undefined') {
 
 let currentUser = null;
 let currentUserProfile = null;
+let lastLoadedUserId = null;
+
+// Estado de Projetos Salvos (Supabase - tabela "ProjectsDEA")
+const PROJECTS_TABLE = 'ProjectsDEA';
+let userProjects = [];
+let currentProject = null;
+let isProjectDirty = false;
+let projectModalMode = "create"; // "create" | "rename" | "save_draft"
+let projectModalTargetId = null;
+let loadedFileName = "";
+let lastCalcMeta = null;
 
 // smplDEA Web - Multiplicadores (Pesos) & Envelope (Folgas)
 // Lógica da Aplicação Unificada
@@ -15,8 +26,8 @@ let currentUserProfile = null;
 // Dados Padrão (Pré-carregados - Dataset de Países)
 const defaultDataset = {"inputs_headers": ["In1", "In2", "In3", "In4", "In5"], "outputs_headers": ["Ou1", "Ou2"], "dmus": [{"name": "United States of America", "inputs": [0.0, 0.324984507821306, 0.0499552534382363, 0.00936485380353241, 0.504596769989765], "outputs": [13.44086021505376, 154.697086356768]}, {"name": "Russia", "inputs": [12.0, 0.34790746462063, 0.120047223186108, 0.0507174834852466, 0.664593170708151], "outputs": [12.69035532994924, 209.145534977347]}, {"name": "China", "inputs": [24.0, 0.2156010258496, 0.0214577117366889, 0.00132935736196289, 0.196894117368071], "outputs": [12.69035532994924, 84.1176457112855]}, {"name": "India", "inputs": [0.0, 0.28427511767302, 0.0263452794202864, 0.00307770981361457, 0.111863208449162], "outputs": [8.445945945945946, 105.092537651594]}, {"name": "South Korea", "inputs": [18.0, 0.278450518760619, 0.140434033791545, 0.213679211661805, 0.544356532150197], "outputs": [6.038647342995169, 194.746878102855]}, {"name": "United Kingdom", "inputs": [0.0, 0.246314856244014, 0.0264362409955336, 0.00430800835688659, 0.304523625690859], "outputs": [5.602240896358544, 102.936380860976]}, {"name": "Japan", "inputs": [0.0, 0.148315458053287, 0.0247346724132941, 0.00163128686809869, 0.193554586599193], "outputs": [5.43773790103317, 66.6405386764496]}, {"name": "France", "inputs": [0.0, 0.230800565944323, 0.0537727001037038, 0.0022405689782718, 0.338259341473737], "outputs": [5.324813631522897, 112.840286777209]}, {"name": "Turkey", "inputs": [0.7, 0.258336130963037, 0.0723567896756189, 0.0164816666502836, 0.494249685323455], "outputs": [5.257623554153523, 158.567525476643]}, {"name": "Italy", "inputs": [0.0, 0.194811691189415, 0.0684279940056647, 0.00113225352629218, 0.244592615991979], "outputs": [4.621072088724584, 98.1516075455596]}, {"name": "Brazil", "inputs": [12.0, 0.179473001728152, 0.0427529255343502, 0.0231188887341376, 0.139373779393982], "outputs": [4.140786749482402, 72.9144787551936]}, {"name": "Pakistan", "inputs": [0.0, 0.33847645200629, 0.0509174688236821, 0.0, 0.272314914729624], "outputs": [3.979307600477517, 137.018257878268]}, {"name": "Indonesia", "inputs": [24.0, 0.129976769679236, 0.0294881710746929, 0.00537595497183075, 0.0998583391648074], "outputs": [3.910833007430583, 65.5258866434754]}, {"name": "Germany", "inputs": [0.0, 0.182190582488563, 0.0263506523450414, 0.00132909132537567, 0.280337933400561], "outputs": [3.844675124951942, 84.6320821716072]}, {"name": "Israel", "inputs": [24.0, 0.38739440562126, 0.228087703500903, 0.181103557650884, 0.772190808629894], "outputs": [3.757985719654265, 266.842805104163]}, {"name": "Iran", "inputs": [18.0, 0.241144670300508, 0.0921612793218596, 0.0152978266542669, 0.3797300705529], "outputs": [3.280839895013123, 138.071278290358]}, {"name": "Spain", "inputs": [0.0, 0.180147511794233, 0.0500367855896872, 0.00115713159131358, 0.304955566109386], "outputs": [3.084515731030228, 94.840784584399]}, {"name": "Australia", "inputs": [0.0, 0.230962724208172, 0.0272355743750544, 0.00430725644160577, 0.375972144265134], "outputs": [3.032140691328078, 111.06782232658]}, {"name": "Egypt", "inputs": [12.0, 0.167457970891417, 0.0972100034167922, 0.0171793707364148, 0.438301829435501], "outputs": [2.918004085205719, 138.36320521553]}, {"name": "Algeria", "inputs": [12.0, 0.42651081765348, 0.0861668575809272, 0.0125625391751129, 0.419948196199939], "outputs": [2.786291446085261, 193.142687682226]}, {"name": "Ukraine", "inputs": [18.0, 0.329115711311265, 0.0839524876911379, 0.0742685704922696, 0.459342813806279], "outputs": [2.663115845539281, 176.387119179701]}, {"name": "Poland", "inputs": [0.0, 0.25000015333465, 0.0596122997025508, 0.0, 0.397594229452926], "outputs": [2.648305084745763, 129.342075008189]}, {"name": "Vietnam", "inputs": [24.0, 0.249125299862395, 0.0639405868611403, 0.184276613162487, 0.352367178053846], "outputs": [2.485089463220676, 153.128368172839]}, {"name": "Saudi Arabia", "inputs": [0.0, 0.486934378884661, 0.0860547339799344, 0.0, 0.530460696160367], "outputs": [2.380385622470841, 221.965148494337]}, {"name": "Thailand", "inputs": [24.0, 0.188528129130796, 0.0776013253255688, 0.0105259446809876, 0.284796586943126], "outputs": [2.204585537918871, 116.389761358428]}, {"name": "Sweden", "inputs": [4.0, 0.161206224103622, 0.0168467104027654, 0.00355151313692182, 0.486817916902407], "outputs": [2.068252326783868, 107.735975942657]}, {"name": "Canada", "inputs": [0.0, 0.184783470982897, 0.0225768426326852, 0.00344148664111654, 0.304424577196676], "outputs": [1.930874686232863, 89.9891368477506]}, {"name": "Singapore", "inputs": [22.0, 0.287393106440845, 0.122166716526412, 0.159848170145838, 0.67997836068576], "outputs": [1.897173211914248, 210.134987162418]}, {"name": "Greece", "inputs": [9.0, 0.280385067564869, 0.162785862025948, 0.0753229605321144, 0.656011521003337], "outputs": [1.873711823121604, 200.940379460269]}, {"name": "Nigeria", "inputs": [0.0, 0.102080416461195, 0.0129259270671122, 0.0, 0.0922111686170324], "outputs": [1.732801940738174, 51.5898022053269]}, {"name": "Mexico", "inputs": [12.0, 0.1171345274946, 0.03036543738193, 0.00232468952049349, 0.120475656819561], "outputs": [1.676445934618608, 53.3696287000139]}, {"name": "Argentina", "inputs": [0.0, 0.114441319132981, 0.0271979333852043, 0.0, 0.230262128080321], "outputs": [1.66306336271412, 64.6920938273628]}, {"name": "Netherlands", "inputs": [0.0, 0.190320259192412, 0.0274545805831467, 0.00126532054274524, 0.300774752783089], "outputs": [1.559575795383656, 90.2076807062392]}, {"name": "Myanmar", "inputs": [24.0, 0.288014121757749, 0.11218995179785, 0.0, 0.202362825726807], "outputs": [1.484780994803267, 141.08941495254]}, {"name": "Norway", "inputs": [12.0, 0.230562170918553, 0.051779659492043, 0.0272532483108195, 0.478345674434799], "outputs": [1.468213184554397, 132.443897577814]}, {"name": "Portugal", "inputs": [0.0, 0.222074531794979, 0.060163241460821, 0.074866573847137, 0.326033911108529], "outputs": [1.458576429404901, 106.246077622135]}, {"name": "South Africa", "inputs": [0.0, 0.155576401211486, 0.0150078457874898, 0.00093340667425806, 0.231930881227668], "outputs": [1.451589490492089, 73.9102004351629]}, {"name": "Philippines", "inputs": [0.0, 0.146500200640936, 0.0169418448149565, 0.00439525491025939, 0.0919834085237691], "outputs": [1.431229426077, 63.9936317533744]}, {"name": "Malaysia", "inputs": [0.0, 0.145938161078023, 0.0499454385325818, 0.00586033669570825, 0.249921933657274], "outputs": [1.346076187912236, 86.6136940519843]}, {"name": "Iraq", "inputs": [0.0, 0.303850844580969, 0.100926185252954, 0.0, 0.355584181112217], "outputs": [1.292323597828896, 159.549397323668]}, {"name": "Switzerland", "inputs": [9.0, 0.128820665356061, 0.0270313589917511, 0.0522122647434974, 0.554537784214282], "outputs": [1.270809505655102, 119.062867932009]}, {"name": "Denmark", "inputs": [4.0, 0.183239386713944, 0.0315302782917903, 0.0277789767201794, 0.41441655388517], "outputs": [1.233197681588359, 108.823721805206]}, {"name": "Colombia", "inputs": [18.0, 0.315054280956083, 0.112504938300189, 0.00252600486167852, 0.0998660987436878], "outputs": [1.19717466778403, 115.393926012279]}, {"name": "Chile", "inputs": [12.0, 0.236266510381388, 0.0759930614407736, 0.00768974740579557, 0.369249283059476], "outputs": [1.196029183112068, 126.358225005708]}, {"name": "Finland", "inputs": [5.0, 0.194483996101619, 0.057157218120287, 0.140969400043055, 0.568637185109664], "outputs": [1.185255422543558, 148.099268265646]}, {"name": "Peru", "inputs": [0.0, 0.179028365013761, 0.0571515976388482, 0.0209164131117586, 0.264656741987579], "outputs": [1.164415463437354, 100.977067403547]}, {"name": "Venezuela", "inputs": [30.0, 0.0345358750408562, 0.143341955021381, 0.00103483020979165, 0.260160790148731], "outputs": [1.125872551227201, 126.396262962968]}, {"name": "Romania", "inputs": [0.0, 0.232286910246233, 0.0776578036357419, 0.0101108204952587, 0.449636102623954], "outputs": [1.113089937666964, 140.268434549814]}, {"name": "Ethiopia", "inputs": [0.0, 0.088510801406398, 0.0143420525215403, 0.0, 0.127960099874355], "outputs": [1.07469102632993, 64.2631638521416]}, {"name": "Hungary", "inputs": [0.0, 0.219882795611753, 0.048701234795506, 0.00753844082845302, 0.323966026538675], "outputs": [0.9747538746466516, 108.68898620994]}, {"name": "Angola", "inputs": [24.0, 0.187216015448411, 0.0424831427867741, 0.0, 0.304297412069653], "outputs": [0.9123255177447313, 130.88219804635]}, {"name": "Kazakhstan", "inputs": [12.0, 0.139080955022443, 0.0448533326520615, 0.0, 0.462185646826446], "outputs": [0.907770515613653, 111.82653593804]}, {"name": "Uzbekistan", "inputs": [12.0, 0.317646476492568, 0.0237245537817076, 0.0, 0.296243079425319], "outputs": [0.899199712256092, 131.126372675596]}, {"name": "Morocco", "inputs": [12.0, 0.348605938995285, 0.0793491444577506, 0.0149199548681356, 0.381428000193118], "outputs": [0.8870753126940477, 171.911900516486]}, {"name": "Azerbaijan", "inputs": [12.0, 0.388552519216182, 0.0966761512273388, 0.107752617620741, 0.520434129392969], "outputs": [0.7980209081477934, 207.001555781887]}, {"name": "Bulgaria", "inputs": [0.0, 0.195639824568804, 0.0635372090454137, 0.00159129382132975, 0.369448615189369], "outputs": [0.7959882193743533, 113.187062602664]}, {"name": "Belgium", "inputs": [0.0, 0.149874577665396, 0.025861745855146, 0.00170449453719604, 0.358802381598646], "outputs": [0.795924864692773, 90.5460410299125]}, {"name": "Serbia", "inputs": [0.0, 0.237157328154364, 0.0550640129693707, 0.0266447101286379, 0.466228186667002], "outputs": [0.7951653944020356, 136.069277354314]}, {"name": "Ecuador", "inputs": [0.0, 0.264312541943215, 0.0282567536891051, 0.024522663420196, 0.18733507535636], "outputs": [0.7679901697258275, 94.511020660777]}, {"name": "Cuba", "inputs": [24.0, 0.283820275504426, 0.0794248455085646, 0.0126451983391958, 0.512890867902145], "outputs": [0.7526719855486979, 152.3871406884]}, {"name": "Austria", "inputs": [6.0, 0.126936166772947, 0.0295265750967302, 0.0514570001222888, 0.347575495002266], "outputs": [0.7297139521307647, 88.8670056776936]}, {"name": "Sri Lanka", "inputs": [0.0, 0.221493866235185, 0.171767830705587, 0.00092298639922733, 0.197708782229192], "outputs": [0.7173086579155011, 129.424064904436]}, {"name": "Belarus", "inputs": [12.0, 0.162694732981813, 0.196377570422872, 0.11182487972033, 0.564933136573476], "outputs": [0.7166403898523721, 170.735383053458]}, {"name": "Slovakia", "inputs": [0.0, 0.22665542524983, 0.0346619698485258, 0.0, 0.393523409640056], "outputs": [0.7154099298898269, 116.613370492096]}, {"name": "Sudan", "inputs": [24.0, 0.158564757949289, 0.0338412961806064, 0.0, 0.298493627801951], "outputs": [0.6776904310111141, 107.3315219471]}, {"name": "Croatia", "inputs": [0.0, 0.21349614677344, 0.0536344339879525, 0.0166400701936783, 0.474861177435126], "outputs": [0.6633939233116625, 131.208886982725]}, {"name": "Jordan", "inputs": [0.0, 0.372251031918869, 0.134571960645139, 0.0233618721930343, 0.576594292246492], "outputs": [0.6196170766466325, 202.226566434436]}, {"name": "Albania", "inputs": [0.0, 0.170644901180271, 0.0336544360494861, 0.0, 0.167922662179669], "outputs": [0.5947071067499257, 75.0436122376661]}, {"name": "Kuwait", "inputs": [12.0, 0.421979140509523, 0.068668120494899, 0.0203595763173314, 0.647998478285366], "outputs": [0.5888587916617596, 218.58032379293]}, {"name": "Bolivia", "inputs": [0.0, 0.176210891776121, 0.0726989818580151, 0.0, 0.217457427675155], "outputs": [0.5806863712908659, 99.2750143285864]}, {"name": "Bahrain", "inputs": [0.0, 0.340244787301008, 0.135947463265464, 0.0, 0.645481943969385], "outputs": [0.5731315910132967, 231.5619728386]}, {"name": "Oman", "inputs": [0.0, 0.499386046084903, 0.109528274095913, 0.0, 0.469419259743621], "outputs": [0.5541087161301047, 221.373233110575]}, {"name": "Kenya", "inputs": [0.0, 0.156808912215032, 0.00646811905462948, 0.0, 0.0946829857741827], "outputs": [0.5514199062586159, 64.6695952632014]}, {"name": "Chad", "inputs": [0.0, 0.294472293690265, 0.0328160657116651, 0.0, 0.189565099300457], "outputs": [0.5344164172723386, 136.180957523076]}, {"name": "New Zealand", "inputs": [0.0, 0.187863990481694, 0.0220569446992768, 0.00205918938828892, 0.210316786314457], "outputs": [0.5252376700456957, 74.0525852951861]}, {"name": "Paraguay", "inputs": [12.0, 0.147361351381811, 0.0480920696328683, 0.0838821310537566, 0.0708766338816251], "outputs": [0.5250997689561017, 69.2864679707553]}, {"name": "Lithuania", "inputs": [9.0, 0.23886904028106, 0.157861936210221, 0.00933364305392999, 0.425733192709959], "outputs": [0.5242463958060288, 151.026977923398]}, {"name": "Mozambique", "inputs": [24.0, 0.231575051934516, 0.00428319371430063, 0.0, 0.16596347127382], "outputs": [0.5190760446405398, 90.134560218221]}, {"name": "Tunisia", "inputs": [12.0, 0.285517752296153, 0.0482544616284211, 0.0, 0.333063878109619], "outputs": [0.5118231139318251, 130.228683349305]}, {"name": "Armenia", "inputs": [24.0, 0.374740484635312, 0.196469486898711, 0.251888459357369, 0.574882685521823], "outputs": [0.4908457271879448, 232.397668884384]}, {"name": "Tanzania", "inputs": [3.0, 0.14793180147532, 0.00568257289883062, 0.00492361419801071, 0.0734977016725623], "outputs": [0.4898119122257054, 68.9399914862819]}, {"name": "Cameroon", "inputs": [0.0, 0.1462938959733, 0.0154822250645002, 0.0, 0.100271370605915], "outputs": [0.4877810838495683, 74.8382572903914]}, {"name": "Georgia", "inputs": [12.0, 0.214411679540343, 0.0833653869764706, 0.0, 0.477112266583736], "outputs": [0.4832085044696786, 137.254406693373]}, {"name": "Cambodia", "inputs": [0.0, 0.259143565894092, 0.136014626605146, 0.0, 0.323368781534512], "outputs": [0.4818812644564379, 164.223431776481]}, {"name": "Slovenia", "inputs": [0.0, 0.151539893542845, 0.039454971446358, 0.00209916168985793, 0.389549152085281], "outputs": [0.4758279406166731, 100.39056581019]}, {"name": "Ireland", "inputs": [0.0, 0.0529349812927609, 0.0209631429549792, 0.00298718858377422, 0.211852259391754], "outputs": [0.4738662749372127, 47.5313367877009]}, {"name": "Mongolia", "inputs": [12.0, 0.119055031131497, 0.0625600439927885, 0.150612261678693, 0.637337076670915], "outputs": [0.4731488052992666, 149.077141426546]}, {"name": "Latvia", "inputs": [0.0, 0.247231821676468, 0.0392521712573748, 0.0212319775131849, 0.267497606067145], "outputs": [0.4706768332862656, 104.677452840339]}, {"name": "Uruguay", "inputs": [0.0, 0.242194166361258, 0.0771857542446295, 0.0, 0.470232208916219], "outputs": [0.4676174888940846, 137.980312667951]}, {"name": "Honduras", "inputs": [0.0, 0.187234852608279, 0.0276691471061414, 0.0222182406028914, 0.0770975642934076], "outputs": [0.4612758891092762, 72.0620730102722]}, {"name": "Ivory Coast", "inputs": [0.0, 0.177037177253374, 0.0124117137958689, 0.0, 0.0414370421229292], "outputs": [0.4587997797761056, 59.9144551815098]}, {"name": "Guatemala", "inputs": [12.0, 0.082581742596332, 0.0304900154343546, 0.0139069843412739, 0.0952377830949168], "outputs": [0.4554563672800145, 44.8672510538348]}, {"name": "Mali", "inputs": [24.0, 0.306922498196647, 0.0122729940214318, 0.0, 0.122714582726394], "outputs": [0.4468474909513384, 115.450392509001]}, {"name": "Kyrgyzstan", "inputs": [18.0, 0.218550978852847, 0.0370076536846107, 0.0, 0.414711351378556], "outputs": [0.4435966818968194, 121.171553116299]}, {"name": "Estonia", "inputs": [8.0, 0.254116442554381, 0.0636755668341454, 0.0481084795202567, 0.501196362839016], "outputs": [0.4363572893485185, 148.878533439058]}, {"name": "Tajikistan", "inputs": [24.0, 0.146319604126811, 0.0204140316990334, 0.0, 0.154650263563343], "outputs": [0.4338583018786065, 60.6530791117158]}, {"name": "Zambia", "inputs": [0.0, 0.160764210519338, 0.0107251455001152, 0.00060028111457519, 0.140062956704155], "outputs": [0.4271496305155696, 70.6412227082403]}, {"name": "Ghana", "inputs": [0.0, 0.0772803943686486, 0.00596202822184467, 0.0, 0.0862615414793712], "outputs": [0.4206098843322818, 39.2016634376766]}, {"name": "Zimbabwe", "inputs": [0.0, 0.00112824605405678, 0.0407916503745762, 0.0, 0.159047206491967], "outputs": [0.419058793948791, 66.6057136870518]}, {"name": "South Sudan", "inputs": [12.0, 0.270303271262908, 0.195968214940917, 0.0, 0.0932152934393068], "outputs": [0.4111673039759878, 161.542921975221]}, {"name": "Uganda", "inputs": [0.0, 0.268168333536932, 0.0121211879308174, 0.00080418266362895, 0.163925597473168], "outputs": [0.4037630718294505, 111.379201951036]}, {"name": "Lebanon", "inputs": [0.0, 0.292108574861741, 0.139309085253623, 0.0, 0.592190833468128], "outputs": [0.3848966552480659, 198.70631117771]}, {"name": "Namibia", "inputs": [0.0, 0.301975379338588, 0.0745769418363206, 0.0, 0.288722445544822], "outputs": [0.3790175864160097, 145.992273618123]}, {"name": "Afghanistan", "inputs": [0.0, 0.179773983460336, 0.0850108525471713, 0.0, 0.239124045940424], "outputs": [0.3781862188941835, 115.648562357382]}, {"name": "Niger", "inputs": [24.0, 0.258459772357595, 0.00528331387694113, 0.0, 0.0625698296162762], "outputs": [0.3746862003072427, 80.5835465435295]}, {"name": "Botswana", "inputs": [0.0, 0.300746741778178, 0.04566650257778, 0.0, 0.437131120689828], "outputs": [0.3635173943073176, 161.952541924163]}, {"name": "Mauritania", "inputs": [24.0, 0.259520001344769, 0.0534891858179552, 0.0, 0.261670236874034], "outputs": [0.3574364656682275, 142.233811999562]}, {"name": "Dominican Republic", "inputs": [0.0, 0.117287740230556, 0.0780464076771991, 0.0, 0.0389441357375921], "outputs": [0.3568497305784534, 58.6781338298768]}, {"name": "Senegal", "inputs": [24.0, 0.185142911865088, 0.0132729506564269, 0.0, 0.136047573884613], "outputs": [0.3556693697538768, 88.2959826729735]}, {"name": "Nepal", "inputs": [0.0, 0.183359007999709, 0.0457030169617806, 0.0, 0.110924028179545], "outputs": [0.3458412588621823, 78.0234748189862]}, {"name": "El Salvador", "inputs": [11.0, 0.182311785586793, 0.0762474062045543, 0.00561075618850486, 0.185699990807791], "outputs": [0.3404718940451466, 88.4985942245146]}, {"name": "Burkina Faso", "inputs": [0.0, 0.275987786953168, 0.00654674182332192, 0.0, 0.0769449430720368], "outputs": [0.3363153292527074, 83.2953255588978]}, {"name": "Madagascar", "inputs": [18.0, 0.115870811613169, 0.00932177310163534, 0.0, 0.035762444837909], "outputs": [0.3267012970041491, 45.7340383635296]}, {"name": "Bosnia and Herzegovina", "inputs": [0.0, 0.128369260658064, 0.0382002812748747, 0.0, 0.338081473169395], "outputs": [0.3246858664242346, 88.7734317546677]}, {"name": "Nicaragua", "inputs": [0.0, 0.106810917260339, 0.0216363794891329, 0.0, 0.373525874525123], "outputs": [0.3229348317509527, 90.542261137656]}, {"name": "Gabon", "inputs": [0.0, 0.208864509819591, 0.0359337801134418, 0.0, 0.327247887796753], "outputs": [0.3144159723313945, 120.328362676699]}, {"name": "Moldova", "inputs": [3.0, 0.0666862016212548, 0.0275692041692307, 0.0805360015388394, 0.420779406059412], "outputs": [0.3071724773460298, 88.7042614789797]}, {"name": "Liberia", "inputs": [0.0, 0.136076925333716, 0.00475019814197533, 0.0, 0.009773293158547], "outputs": [0.2646833064238638, 51.4320860160022]}, {"name": "Sierra Leone", "inputs": [0.0, 0.0913479116415755, 0.0127321548005947, 0.0, 0.0200311807651641], "outputs": [0.2518828241102239, 48.7220702584753]}, {"name": "Central African Republic", "inputs": [24.0, 0.230848303093952, 0.0250978908915498, 0.0, 0.0924421341350614], "outputs": [0.2361442368998984, 94.4020573680616]}, {"name": "Benin", "inputs": [18.0, 0.0807965897157001, 0.0118770105902422, 0.0, 0.0755204943315641], "outputs": [0.2317174900361479, 58.0407325935416]}]};
 
-// Estado Global de la Aplicación
-let currentDataset = defaultDataset;
+// Estado Global da Aplicação
+let currentDataset = cloneDataset(defaultDataset);
 let results = [];
 
 // Inicialização
@@ -41,6 +52,7 @@ function initApp() {
     document.getElementById("nOutputs").value = currentDataset.outputs_headers.length;
 
     renderDataTable();
+    updateActiveProjectBar();
 }
 
 function setupEventListeners() {
@@ -186,6 +198,8 @@ function setupEventListeners() {
             await supabaseClient.auth.signOut();
             currentUser = null;
             currentUserProfile = null;
+            lastLoadedUserId = null;
+            resetSessionProjectState();
             showAuthForm("login");
         });
     }
@@ -193,10 +207,15 @@ function setupEventListeners() {
     const navLogout = document.getElementById("nav-item-logout");
     if (navLogout) {
         navLogout.addEventListener("click", async () => {
-            if (confirm("Deseja sair da sua conta?")) {
+            const msg = isProjectDirty
+                ? "Você possui alterações não salvas no projeto atual. Deseja realmente sair da sua conta?"
+                : "Deseja sair da sua conta?";
+            if (confirm(msg)) {
                 await supabaseClient.auth.signOut();
                 currentUser = null;
                 currentUserProfile = null;
+                lastLoadedUserId = null;
+                resetSessionProjectState();
                 showAuthForm("login");
             }
         });
@@ -208,14 +227,67 @@ function setupEventListeners() {
         item.addEventListener("click", () => {
             const targetId = item.getAttribute("data-target");
             if (!targetId) return;
-
-            navItems.forEach(i => i.classList.remove("active"));
-            item.classList.add("active");
-
-            const sections = document.querySelectorAll(".content-section");
-            sections.forEach(s => s.classList.remove("active"));
-            document.getElementById(targetId).classList.add("active");
+            switchToSection(targetId);
         });
+    });
+
+    // Controles da Aba Meus Projetos e Card de Projeto Ativo
+    const btnCreateProject = document.getElementById("btn-create-project");
+    if (btnCreateProject) btnCreateProject.addEventListener("click", () => openProjectModal("create"));
+
+    const btnCreateFirstProject = document.getElementById("btn-create-first-project");
+    if (btnCreateFirstProject) btnCreateFirstProject.addEventListener("click", () => openProjectModal("create"));
+
+    const btnBarNewProject = document.getElementById("btn-bar-new-project");
+    if (btnBarNewProject) btnBarNewProject.addEventListener("click", () => openProjectModal("create"));
+
+    const btnRefreshProjects = document.getElementById("btn-refresh-projects");
+    if (btnRefreshProjects) btnRefreshProjects.addEventListener("click", () => loadUserProjects());
+
+    const btnSaveProject = document.getElementById("btn-save-project");
+    if (btnSaveProject) btnSaveProject.addEventListener("click", handleSaveCurrentProject);
+
+    const btnBarOpenProjects = document.getElementById("btn-bar-open-projects");
+    if (btnBarOpenProjects) btnBarOpenProjects.addEventListener("click", () => switchToSection("section-projects"));
+
+    const btnCloseProjectModal = document.getElementById("btn-close-project-modal");
+    if (btnCloseProjectModal) btnCloseProjectModal.addEventListener("click", closeProjectModal);
+
+    const btnCancelProjectModal = document.getElementById("btn-cancel-project-modal");
+    if (btnCancelProjectModal) btnCancelProjectModal.addEventListener("click", closeProjectModal);
+
+    const projectModalOverlay = document.getElementById("project-modal-overlay");
+    if (projectModalOverlay) {
+        projectModalOverlay.addEventListener("click", (e) => {
+            if (e.target === projectModalOverlay) closeProjectModal();
+        });
+    }
+
+    const formProjectModal = document.getElementById("form-project-modal");
+    if (formProjectModal) {
+        formProjectModal.addEventListener("submit", handleProjectModalSubmit);
+    }
+
+    // Atalho Ctrl+S / Cmd+S para salvar projeto na nuvem e Esc para fechar modal
+    document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+            const authOverlay = document.getElementById("auth-overlay");
+            const isAuthVisible = authOverlay && authOverlay.style.display !== "none";
+            if (!isAuthVisible && currentUser) {
+                e.preventDefault();
+                handleSaveCurrentProject();
+            }
+        } else if (e.key === "Escape") {
+            closeProjectModal();
+        }
+    });
+
+    // Rastreamento de alterações nos parâmetros do modelo
+    ["select-formulation", "select-model", "select-orientation", "nInputs", "nOutputs"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener("change", () => markProjectDirty());
+        }
     });
 
     // Alternar Tema Claro / Escuro
@@ -265,14 +337,19 @@ function setupEventListeners() {
     const btnClear = document.getElementById("btn-clear-file");
     if (btnClear) {
         btnClear.addEventListener("click", () => {
-            currentDataset = defaultDataset;
+            currentDataset = cloneDataset(defaultDataset);
+            loadedFileName = "";
             document.getElementById("nInputs").value = currentDataset.inputs_headers.length;
             document.getElementById("nOutputs").value = currentDataset.outputs_headers.length;
+            const fileInputEl = document.getElementById("file-upload-input");
+            if (fileInputEl) fileInputEl.value = "";
             const filePanel = document.getElementById("file-info-panel");
             if (filePanel) filePanel.style.display = "none";
             const dropzone = document.getElementById("upload-dropzone");
             if (dropzone) dropzone.style.display = "flex";
             renderDataTable();
+            clearResultsUI();
+            markProjectDirty();
         });
     }
 
@@ -383,11 +460,14 @@ function handleFileUpload(file) {
             document.getElementById("nOutputs").value = outputsHeaders.length;
 
             // Atualizar UI de arquivo carregado
+            loadedFileName = file.name;
             document.getElementById("file-name-display").textContent = file.name;
             document.getElementById("file-info-panel").style.display = "flex";
             document.getElementById("upload-dropzone").style.display = "none";
 
             renderDataTable();
+            clearResultsUI();
+            markProjectDirty();
             alert("Sucesso! Carregado " + commonDMUs.length + " DMUs.");
 
         } catch(err) {
@@ -762,11 +842,13 @@ function runDEACalculations() {
         }
     }
 
-    // Renderizar a tela de resultados
+    // Registrar metadados do último cálculo e renderizar a tela de resultados
+    lastCalcMeta = { formulation, modelType, orientation };
     renderResultsPanel(formulation, modelType, orientation);
+    markProjectDirty();
 
     // Navegar automaticamente para a aba de resultados
-    document.querySelector('.nav-item[data-target="section-results"]').click();
+    switchToSection("section-results");
 }
 
 let currentSort = {
@@ -959,9 +1041,9 @@ function exportResultsToExcel() {
         return;
     }
 
-    const formulation = document.getElementById("select-formulation").value;
-    const modelType = document.getElementById("select-model").value;
-    const orientation = document.getElementById("select-orientation").value;
+    const formulation = (lastCalcMeta && lastCalcMeta.formulation) || document.getElementById("select-formulation").value;
+    const modelType = (lastCalcMeta && lastCalcMeta.modelType) || document.getElementById("select-model").value;
+    const orientation = (lastCalcMeta && lastCalcMeta.orientation) || document.getElementById("select-orientation").value;
 
     const dataRows = [];
     let headers = ["DMU", "Score Eficiência"];
@@ -1057,20 +1139,26 @@ async function checkSession() {
             showAuthForm("update-password");
         } else if (session) {
             currentUser = session.user;
-            await fetchProfileAndSetupUI(session.user);
+            if (lastLoadedUserId !== session.user.id) {
+                await fetchProfileAndSetupUI(session.user);
+            }
         } else {
             currentUser = null;
             currentUserProfile = null;
+            lastLoadedUserId = null;
+            resetSessionProjectState();
             showAuthForm("login");
         }
     });
 
-    const { data: { session }, error } = await supabaseClient.auth.getSession();
+    const { data: { session } } = await supabaseClient.auth.getSession();
     if (isRecovery) {
         showAuthForm("update-password");
     } else if (session) {
         currentUser = session.user;
-        await fetchProfileAndSetupUI(session.user);
+        if (lastLoadedUserId !== session.user.id) {
+            await fetchProfileAndSetupUI(session.user);
+        }
     } else {
         showAuthForm("login");
     }
@@ -1090,6 +1178,8 @@ async function fetchProfileAndSetupUI(user) {
     
     if (error || !data) {
         await supabaseClient.auth.signOut();
+        lastLoadedUserId = null;
+        resetSessionProjectState();
         showAuthForm("login");
         return;
     }
@@ -1098,14 +1188,20 @@ async function fetchProfileAndSetupUI(user) {
     const now = new Date();
     const isExpired = data.expires_at ? new Date(data.expires_at) < now : false;
     
-    // Verificação de permissão específica para o smplDEA Web PRO
+    // Verificação de permissão específica para o smplDEA Web
     const isApprovedSmplDEA = (data.is_approved_smpldea === true);
     
     if (!isApprovedSmplDEA || isExpired) {
-        const customMsg = isExpired ? "Sua licença de acesso expirou." : "Seu cadastro foi realizado, mas precisa ser aprovado pelo administrador para o <b>smplDEA Web PRO</b>.";
+        const customMsg = isExpired ? "Sua licença de acesso expirou." : "Seu cadastro foi realizado, mas precisa ser aprovado pelo administrador para o <b>smplDEA Web</b>.";
         showAuthForm("pending", user.email, customMsg);
     } else {
+        lastLoadedUserId = user.id;
         hideAuthOverlay();
+        await loadUserProjects();
+        updateActiveProjectBar();
+        if (!currentProject) {
+            switchToSection("section-projects");
+        }
     }
 }
 
@@ -1159,4 +1255,631 @@ function showAuthForm(view, email = "", customMsg = "") {
 function hideAuthOverlay() {
     const overlay = document.getElementById("auth-overlay");
     if (overlay) overlay.style.display = "none";
+}
+
+
+// ==========================================================================
+// GERENCIAMENTO DE PROJETOS NA NUVEM (SUPABASE - TABELA "ProjectsDEA")
+// ==========================================================================
+
+function escapeHtml(str) {
+    return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function cloneDataset(ds) {
+    const source = ds || defaultDataset;
+    return {
+        inputs_headers: Array.isArray(source.inputs_headers) ? [...source.inputs_headers] : [],
+        outputs_headers: Array.isArray(source.outputs_headers) ? [...source.outputs_headers] : [],
+        dmus: Array.isArray(source.dmus)
+            ? source.dmus.map(d => ({
+                name: d.name || "",
+                inputs: Array.isArray(d.inputs) ? [...d.inputs] : [],
+                outputs: Array.isArray(d.outputs) ? [...d.outputs] : []
+            }))
+            : []
+    };
+}
+
+function switchToSection(targetId) {
+    const navItems = document.querySelectorAll(".nav-menu .nav-item");
+    navItems.forEach(i => {
+        if (i.getAttribute("data-target") === targetId) {
+            i.classList.add("active");
+        } else {
+            i.classList.remove("active");
+        }
+    });
+
+    const sections = document.querySelectorAll(".content-section");
+    sections.forEach(sec => sec.classList.remove("active"));
+    const targetSec = document.getElementById(targetId);
+    if (targetSec) targetSec.classList.add("active");
+
+    const activeBar = document.getElementById("active-project-bar");
+    if (activeBar) {
+        activeBar.style.display = "flex";
+    }
+
+    if (targetId === "section-projects" && currentUser) {
+        renderProjectsList();
+    }
+}
+
+function switchSection(targetId) {
+    switchToSection(targetId);
+}
+
+function clearResultsUI() {
+    results = [];
+    lastCalcMeta = null;
+    currentSort = { columnIndex: null, direction: 'asc' };
+
+    const infoIds = [
+        "info-val-model",
+        "info-val-formulation",
+        "info-val-orientation",
+        "info-val-dmus",
+        "info-val-avg-efficiency",
+        "info-val-efficient-count",
+        "info-val-min-efficiency"
+    ];
+    infoIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = "-";
+    });
+
+    const descEl = document.getElementById("results-section-desc");
+    if (descEl) {
+        descEl.textContent = "Scores de eficiência calculados e seus respectivos pesos ou folgas.";
+    }
+
+    const titleEl = document.getElementById("table-results-title");
+    if (titleEl) {
+        titleEl.innerHTML = `<i class="fa-solid fa-list-check icon-accent"></i> Detalhamento de Eficiências, Pesos e Folgas`;
+    }
+
+    const table = document.getElementById("table-results");
+    if (table) {
+        const thead = table.querySelector("thead");
+        const tbody = table.querySelector("tbody");
+        if (thead) thead.innerHTML = "";
+        if (tbody) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 2.5rem 0;">
+                        Nenhum cálculo executado ainda neste projeto. Configure os parâmetros e clique em <b>Calcular Eficiência & Resultados</b>.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+}
+
+function loadDefaultBlankState() {
+    currentDataset = cloneDataset(defaultDataset);
+    loadedFileName = "";
+
+    const selFormulation = document.getElementById("select-formulation");
+    const selModel = document.getElementById("select-model");
+    const selOrientation = document.getElementById("select-orientation");
+    const nInputsEl = document.getElementById("nInputs");
+    const nOutputsEl = document.getElementById("nOutputs");
+
+    if (selFormulation) selFormulation.value = "ENVELOPE";
+    if (selModel) selModel.value = "CCR";
+    if (selOrientation) selOrientation.value = "INPUT";
+    if (nInputsEl) nInputsEl.value = currentDataset.inputs_headers.length;
+    if (nOutputsEl) nOutputsEl.value = currentDataset.outputs_headers.length;
+
+    const fileInputEl = document.getElementById("file-upload-input");
+    if (fileInputEl) fileInputEl.value = "";
+    const filePanel = document.getElementById("file-info-panel");
+    if (filePanel) filePanel.style.display = "none";
+    const dropzone = document.getElementById("upload-dropzone");
+    if (dropzone) dropzone.style.display = "flex";
+
+    renderDataTable();
+    clearResultsUI();
+}
+
+function resetSessionProjectState() {
+    userProjects = [];
+    currentProject = null;
+    isProjectDirty = false;
+    loadDefaultBlankState();
+    updateActiveProjectBar();
+}
+
+function markProjectDirty() {
+    isProjectDirty = true;
+    updateActiveProjectBar();
+}
+
+function updateActiveProjectBar() {
+    const nameEl = document.getElementById("active-project-name");
+    const statusEl = document.getElementById("active-project-status");
+    const saveTextEl = document.getElementById("btn-save-project-text");
+
+    if (!nameEl || !statusEl) return;
+
+    if (currentProject) {
+        nameEl.textContent = currentProject.name;
+        if (saveTextEl) saveTextEl.textContent = "Salvar Projeto";
+
+        if (isProjectDirty) {
+            statusEl.className = "project-status-pill status-dirty";
+            statusEl.innerHTML = `<i class="fa-solid fa-circle-dot"></i> Alterações não salvas`;
+        } else {
+            const dt = currentProject.updated_at ? new Date(currentProject.updated_at) : null;
+            const timeStr = dt ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "";
+            statusEl.className = "project-status-pill status-saved";
+            statusEl.innerHTML = `<i class="fa-solid fa-cloud-check"></i> Salvo${timeStr ? " às " + timeStr : ""}`;
+        }
+    } else {
+        nameEl.textContent = "Rascunho sem projeto";
+        if (saveTextEl) saveTextEl.textContent = "Salvar como Projeto";
+        statusEl.className = "project-status-pill status-draft";
+        statusEl.innerHTML = `<i class="fa-solid fa-file-pen"></i> Não salvo na nuvem`;
+    }
+}
+
+function serializeProjectData() {
+    const formulation = document.getElementById("select-formulation")?.value || "ENVELOPE";
+    const model = document.getElementById("select-model")?.value || "CCR";
+    const orientation = document.getElementById("select-orientation")?.value || "INPUT";
+    const nInputs = parseInt(document.getElementById("nInputs")?.value, 10) || currentDataset.inputs_headers.length;
+    const nOutputs = parseInt(document.getElementById("nOutputs")?.value, 10) || currentDataset.outputs_headers.length;
+
+    let serializedResults = null;
+    if (Array.isArray(results) && results.length > 0 && lastCalcMeta) {
+        serializedResults = {
+            formulation: lastCalcMeta.formulation,
+            modelType: lastCalcMeta.modelType,
+            orientation: lastCalcMeta.orientation,
+            items: results.map(r => {
+                const item = {
+                    dmuName: r.dmuName,
+                    score: r.score
+                };
+                if (Array.isArray(r.slacksIn)) item.slacksIn = [...r.slacksIn];
+                if (Array.isArray(r.slacksOut)) item.slacksOut = [...r.slacksOut];
+                if (Array.isArray(r.weightsV)) item.weightsV = [...r.weightsV];
+                if (Array.isArray(r.weightsU)) item.weightsU = [...r.weightsU];
+                if (r.w !== undefined) item.w = r.w;
+                return item;
+            })
+        };
+    }
+
+    return {
+        version: "2.0.1",
+        formulation,
+        model,
+        orientation,
+        nInputs,
+        nOutputs,
+        fileName: loadedFileName || "",
+        dataset: cloneDataset(currentDataset),
+        results: serializedResults
+    };
+}
+
+function applyProjectData(projectData) {
+    const d = projectData || {};
+
+    // 1. Restaurar parâmetros do modelo
+    const selFormulation = document.getElementById("select-formulation");
+    const selModel = document.getElementById("select-model");
+    const selOrientation = document.getElementById("select-orientation");
+
+    if (selFormulation) {
+        selFormulation.value = (d.formulation === "MULTIPLIERS" || d.formulation === "ENVELOPE") ? d.formulation : "ENVELOPE";
+    }
+    if (selModel) {
+        selModel.value = (d.model === "CCR" || d.model === "BCC") ? d.model : "CCR";
+    }
+    if (selOrientation) {
+        selOrientation.value = (d.orientation === "INPUT" || d.orientation === "OUTPUT") ? d.orientation : "INPUT";
+    }
+
+    // 2. Restaurar dataset de DMUs
+    if (d.dataset && Array.isArray(d.dataset.inputs_headers) && Array.isArray(d.dataset.outputs_headers) && Array.isArray(d.dataset.dmus) && d.dataset.dmus.length > 0) {
+        currentDataset = cloneDataset(d.dataset);
+    } else {
+        currentDataset = cloneDataset(defaultDataset);
+    }
+
+    const nInputsEl = document.getElementById("nInputs");
+    const nOutputsEl = document.getElementById("nOutputs");
+    if (nInputsEl) nInputsEl.value = currentDataset.inputs_headers.length;
+    if (nOutputsEl) nOutputsEl.value = currentDataset.outputs_headers.length;
+
+    // 3. Restaurar estado visual do arquivo carregado
+    loadedFileName = d.fileName || "";
+    const filePanel = document.getElementById("file-info-panel");
+    const dropzone = document.getElementById("upload-dropzone");
+    const fileNameDisplay = document.getElementById("file-name-display");
+    const fileInputEl = document.getElementById("file-upload-input");
+    if (fileInputEl) fileInputEl.value = "";
+
+    if (loadedFileName) {
+        if (fileNameDisplay) fileNameDisplay.textContent = loadedFileName;
+        if (filePanel) filePanel.style.display = "flex";
+        if (dropzone) dropzone.style.display = "none";
+    } else {
+        if (filePanel) filePanel.style.display = "none";
+        if (dropzone) dropzone.style.display = "flex";
+    }
+
+    renderDataTable();
+
+    // 4. Limpar e restaurar resultados salvos (se houver)
+    clearResultsUI();
+
+    const savedRes = d.results;
+    if (savedRes && Array.isArray(savedRes.items) && savedRes.items.length > 0) {
+        results = savedRes.items.map(item => ({ ...item }));
+        lastCalcMeta = {
+            formulation: savedRes.formulation || (selFormulation ? selFormulation.value : "ENVELOPE"),
+            modelType: savedRes.modelType || (selModel ? selModel.value : "CCR"),
+            orientation: savedRes.orientation || (selOrientation ? selOrientation.value : "INPUT")
+        };
+        renderResultsPanel(lastCalcMeta.formulation, lastCalcMeta.modelType, lastCalcMeta.orientation);
+    }
+}
+
+async function loadUserProjects() {
+    if (!supabaseClient || !currentUser) return;
+
+    const loadingEl = document.getElementById("projects-loading");
+    const emptyEl = document.getElementById("projects-empty");
+    const gridEl = document.getElementById("projects-grid");
+
+    if (loadingEl) loadingEl.style.display = "block";
+    if (emptyEl) emptyEl.style.display = "none";
+    if (gridEl) gridEl.innerHTML = "";
+
+    const { data, error } = await supabaseClient
+        .from(PROJECTS_TABLE)
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .order('updated_at', { ascending: false });
+
+    if (loadingEl) loadingEl.style.display = "none";
+
+    if (error) {
+        console.error("Erro ao carregar projetos:", error);
+        if (gridEl) {
+            gridEl.innerHTML = `
+                <div class="glass-card" style="grid-column: 1 / -1; border-left: 4px solid var(--accent-danger);">
+                    <h4 style="color: var(--accent-danger); margin-bottom: 0.4rem;"><i class="fa-solid fa-triangle-exclamation"></i> Não foi possível carregar os projetos</h4>
+                    <p style="font-size: 0.88rem; color: var(--text-secondary);">Verifique se a tabela <code>ProjectsDEA</code> foi criada no Supabase com as permissões corretas. Detalhe: ${escapeHtml(error.message)}</p>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    userProjects = data || [];
+    renderProjectsList();
+}
+
+function renderProjectsList() {
+    const emptyEl = document.getElementById("projects-empty");
+    const gridEl = document.getElementById("projects-grid");
+    if (!gridEl) return;
+
+    gridEl.innerHTML = "";
+
+    if (!userProjects || userProjects.length === 0) {
+        if (emptyEl) emptyEl.style.display = "block";
+        return;
+    }
+
+    if (emptyEl) emptyEl.style.display = "none";
+
+    userProjects.forEach(proj => {
+        const isActive = currentProject && currentProject.id === proj.id;
+        const pData = proj.data || {};
+        const nDmus = (pData.dataset && Array.isArray(pData.dataset.dmus)) ? pData.dataset.dmus.length : 0;
+        const modelLabel = `${pData.model || "CCR"} ${pData.orientation === "OUTPUT" ? "Output" : "Input"}`;
+        const formLabel = pData.formulation === "MULTIPLIERS" ? "Multiplicadores" : "Envelope";
+        const updatedDate = proj.updated_at ? new Date(proj.updated_at).toLocaleString([], {
+            day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        }) : "-";
+
+        const card = document.createElement("div");
+        card.className = `project-card${isActive ? " is-active" : ""}`;
+        card.innerHTML = `
+            <div class="project-card-header">
+                <div class="project-card-title">${escapeHtml(proj.name)}</div>
+                ${isActive ? `<span class="project-status-pill status-saved" style="flex-shrink: 0;">Aberto</span>` : ""}
+            </div>
+            <div class="project-card-desc">${proj.description ? escapeHtml(proj.description) : `<span style="opacity: 0.55; font-style: italic;">Sem descrição</span>`}</div>
+            <div class="project-card-meta">
+                <span><i class="fa-solid fa-table"></i> ${nDmus} DMUs</span>
+                <span>•</span>
+                <span><i class="fa-solid fa-sliders"></i> ${escapeHtml(modelLabel)} (${escapeHtml(formLabel)})</span>
+                <span>•</span>
+                <span><i class="fa-regular fa-clock"></i> ${updatedDate}</span>
+            </div>
+            <div class="project-card-actions">
+                <button class="btn btn-primary btn-small btn-open-project" data-id="${proj.id}" style="flex: 1;">
+                    <i class="fa-solid fa-folder-open"></i> Abrir
+                </button>
+                <button class="btn btn-secondary btn-small btn-rename-project" data-id="${proj.id}" title="Renomear / Editar Descrição">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
+                <button class="btn btn-secondary btn-small btn-duplicate-project" data-id="${proj.id}" title="Duplicar Projeto">
+                    <i class="fa-solid fa-copy"></i>
+                </button>
+                <button class="btn btn-danger btn-small btn-delete-project" data-id="${proj.id}" title="Excluir Projeto">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        `;
+        gridEl.appendChild(card);
+    });
+
+    gridEl.querySelectorAll(".btn-open-project").forEach(btn => {
+        btn.addEventListener("click", () => openProject(btn.getAttribute("data-id")));
+    });
+    gridEl.querySelectorAll(".btn-rename-project").forEach(btn => {
+        btn.addEventListener("click", () => openProjectModal("rename", btn.getAttribute("data-id")));
+    });
+    gridEl.querySelectorAll(".btn-duplicate-project").forEach(btn => {
+        btn.addEventListener("click", () => duplicateProject(btn.getAttribute("data-id")));
+    });
+    gridEl.querySelectorAll(".btn-delete-project").forEach(btn => {
+        btn.addEventListener("click", () => deleteProject(btn.getAttribute("data-id")));
+    });
+}
+
+function openProject(projectId) {
+    const proj = userProjects.find(p => p.id === projectId);
+    if (!proj) return;
+
+    if (isProjectDirty && (!currentProject || currentProject.id !== proj.id)) {
+        if (!confirm("Você possui alterações não salvas no espaço atual. Deseja abrir este projeto sem salvar as alterações pendentes?")) {
+            return;
+        }
+    }
+
+    currentProject = proj;
+    applyProjectData(proj.data);
+    isProjectDirty = false;
+    updateActiveProjectBar();
+    switchToSection("section-config");
+}
+
+function openProjectModal(mode = "create", targetId = null) {
+    if (mode === "create" && isProjectDirty && currentProject) {
+        if (!confirm("Você possui alterações não salvas no projeto atual. Deseja criar um novo projeto sem salvar antes?")) {
+            return;
+        }
+    }
+
+    projectModalMode = mode;
+    projectModalTargetId = targetId;
+
+    const overlay = document.getElementById("project-modal-overlay");
+    const titleEl = document.getElementById("project-modal-title");
+    const submitBtn = document.getElementById("btn-submit-project-modal");
+    const nameInput = document.getElementById("project-modal-name");
+    const descInput = document.getElementById("project-modal-desc");
+
+    if (!overlay || !nameInput || !descInput) return;
+
+    if (mode === "rename" && targetId) {
+        const proj = userProjects.find(p => p.id === targetId);
+        titleEl.textContent = "Editar Projeto";
+        submitBtn.textContent = "Salvar Alterações";
+        nameInput.value = proj ? proj.name : "";
+        descInput.value = proj ? (proj.description || "") : "";
+    } else if (mode === "save_draft") {
+        titleEl.textContent = "Salvar Rascunho como Projeto";
+        submitBtn.textContent = "Salvar Projeto";
+        nameInput.value = "";
+        descInput.value = "";
+    } else {
+        titleEl.textContent = "Criar Novo Projeto";
+        submitBtn.textContent = "Criar Projeto";
+        nameInput.value = "";
+        descInput.value = "";
+    }
+
+    overlay.style.display = "flex";
+    setTimeout(() => nameInput.focus(), 50);
+}
+
+function closeProjectModal() {
+    const overlay = document.getElementById("project-modal-overlay");
+    if (overlay) overlay.style.display = "none";
+}
+
+async function handleProjectModalSubmit(e) {
+    e.preventDefault();
+    if (!supabaseClient || !currentUser) return;
+
+    const nameInput = document.getElementById("project-modal-name");
+    const descInput = document.getElementById("project-modal-desc");
+    const submitBtn = document.getElementById("btn-submit-project-modal");
+
+    const name = nameInput.value.trim();
+    const description = descInput.value.trim();
+    if (!name) return;
+
+    submitBtn.disabled = true;
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = "Salvando...";
+
+    try {
+        if (projectModalMode === "rename" && projectModalTargetId) {
+            const nowIso = new Date().toISOString();
+            const { data, error } = await supabaseClient
+                .from(PROJECTS_TABLE)
+                .update({ name, description, user_email: currentUser.email || "", updated_at: nowIso })
+                .eq('id', projectModalTargetId)
+                .eq('user_id', currentUser.id)
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            const idx = userProjects.findIndex(p => p.id === projectModalTargetId);
+            if (idx !== -1) userProjects[idx] = data;
+            if (currentProject && currentProject.id === projectModalTargetId) {
+                currentProject = data;
+                updateActiveProjectBar();
+            }
+            renderProjectsList();
+            closeProjectModal();
+        } else {
+            // "create" (novo projeto limpo) ou "save_draft" (salva o estado atual)
+            if (projectModalMode === "create") {
+                loadDefaultBlankState();
+            }
+            const payload = serializeProjectData();
+            const nowIso = new Date().toISOString();
+
+            const { data, error } = await supabaseClient
+                .from(PROJECTS_TABLE)
+                .insert([{
+                    user_id: currentUser.id,
+                    user_email: currentUser.email || "",
+                    name: name,
+                    description: description,
+                    data: payload,
+                    updated_at: nowIso
+                }])
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            currentProject = data;
+            isProjectDirty = false;
+            userProjects.unshift(data);
+            renderProjectsList();
+            updateActiveProjectBar();
+            closeProjectModal();
+            switchToSection("section-config");
+        }
+    } catch (err) {
+        alert(`Erro ao salvar projeto no Supabase:\n${err.message}`);
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+    }
+}
+
+async function handleSaveCurrentProject() {
+    if (!supabaseClient || !currentUser) return;
+
+    if (!currentProject) {
+        openProjectModal("save_draft");
+        return;
+    }
+
+    const btnSave = document.getElementById("btn-save-project");
+    const saveTextEl = document.getElementById("btn-save-project-text");
+    if (btnSave) btnSave.disabled = true;
+    if (saveTextEl) saveTextEl.textContent = "Salvando...";
+
+    try {
+        const payload = serializeProjectData();
+        const nowIso = new Date().toISOString();
+
+        const { data, error } = await supabaseClient
+            .from(PROJECTS_TABLE)
+            .update({
+                user_email: currentUser.email || "",
+                data: payload,
+                updated_at: nowIso
+            })
+            .eq('id', currentProject.id)
+            .eq('user_id', currentUser.id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        currentProject = data;
+        isProjectDirty = false;
+
+        // Atualiza na lista local e move para o topo
+        userProjects = [data, ...userProjects.filter(p => p.id !== data.id)];
+        updateActiveProjectBar();
+    } catch (err) {
+        alert(`Erro ao salvar projeto:\n${err.message}`);
+    } finally {
+        if (btnSave) btnSave.disabled = false;
+        updateActiveProjectBar();
+    }
+}
+
+async function duplicateProject(projectId) {
+    if (!supabaseClient || !currentUser) return;
+    const orig = userProjects.find(p => p.id === projectId);
+    if (!orig) return;
+
+    try {
+        const nowIso = new Date().toISOString();
+        const { data, error } = await supabaseClient
+            .from(PROJECTS_TABLE)
+            .insert([{
+                user_id: currentUser.id,
+                user_email: currentUser.email || "",
+                name: `${orig.name} (Cópia)`,
+                description: orig.description || "",
+                data: orig.data || {},
+                updated_at: nowIso
+            }])
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        userProjects.unshift(data);
+        renderProjectsList();
+    } catch (err) {
+        alert(`Erro ao duplicar projeto:\n${err.message}`);
+    }
+}
+
+async function deleteProject(projectId) {
+    if (!supabaseClient || !currentUser) return;
+    const proj = userProjects.find(p => p.id === projectId);
+    if (!proj) return;
+
+    if (!confirm(`Tem certeza que deseja excluir permanentemente o projeto "${proj.name}"? Esta ação não pode ser desfeita.`)) {
+        return;
+    }
+
+    try {
+        const { error } = await supabaseClient
+            .from(PROJECTS_TABLE)
+            .delete()
+            .eq('id', projectId)
+            .eq('user_id', currentUser.id);
+
+        if (error) throw error;
+
+        userProjects = userProjects.filter(p => p.id !== projectId);
+        if (currentProject && currentProject.id === projectId) {
+            currentProject = null;
+            isProjectDirty = false;
+            loadDefaultBlankState();
+            updateActiveProjectBar();
+        }
+        renderProjectsList();
+    } catch (err) {
+        alert(`Erro ao excluir projeto:\n${err.message}`);
+    }
 }
