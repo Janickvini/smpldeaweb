@@ -1186,13 +1186,15 @@ async function fetchProfileAndSetupUI(user) {
     
     currentUserProfile = data;
     const now = new Date();
-    const isExpired = data.expires_at ? new Date(data.expires_at) < now : false;
+    const isExpired = data.expires_dea ? new Date(data.expires_dea) < now : false;
     
     // Verificação de permissão específica para o smplDEA Web
-    const isApprovedSmplDEA = (data.is_approved_smpldea === true);
+    const isApprovedSmplDEA = (data.approved_dea === true);
     
     if (!isApprovedSmplDEA || isExpired) {
-        const customMsg = isExpired ? "Sua licença de acesso expirou." : "Seu cadastro foi realizado, mas precisa ser aprovado pelo administrador para o <b>smplDEA Web</b>.";
+        const customMsg = !isApprovedSmplDEA
+            ? "Seu cadastro foi realizado, mas precisa ser aprovado pelo administrador para o <b>smplDEA Web</b>."
+            : "Sua licença de acesso ao <b>smplDEA Web</b> expirou.";
         showAuthForm("pending", user.email, customMsg);
     } else {
         lastLoadedUserId = user.id;
@@ -1458,7 +1460,7 @@ function serializeProjectData() {
     }
 
     return {
-        version: "2.0.1",
+        version: "2.0.2",
         formulation,
         model,
         orientation,
